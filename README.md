@@ -2,8 +2,6 @@
 
 Complex Computing Problem (CCP) for **COMP-240 Machine Learning**, Fall 2026, Pak-Austria Fachhochschule (PAF-IAST).
 
-**Naqeeb ur Rehman - B24F0270CE044 - BS Computer Engineering (BCE24F)**
-
 An offline text chatbot for a smart-home / car assistant. A machine-learning model decides which of **150 intents**
 a typed request belongs to, or refuses it as **out-of-scope**. Seven classical models (TF-IDF features) are compared
 with my own 1D Text-CNN on the [CLINC150](https://archive.ics.uci.edu/dataset/570/clinc150) dataset under the limits
@@ -15,8 +13,8 @@ No API key and no online AI service is used anywhere: every model is trained in 
 
 | File | What it is |
 |---|---|
-| `NaqeebUrRehman_B24F0270CE044_CCP.ipynb` | The notebook: data analysis, all models, evaluation, decision matrix and the chatbot |
-| `NaqeebUrRehman_B24F0270CE044_CCP.pdf` | The report (max 12 pages) |
+| `intent_chatbot_CCP.ipynb` | The notebook: data analysis, all models, evaluation, decision matrix and the chatbot |
+| `intent_chatbot_CCP_report.pdf` | The report (max 12 pages) |
 | `requirements.txt` | Python packages |
 | `web/` | The same trained Text-CNN as a web page: the model runs in the browser, no server |
 
@@ -41,7 +39,7 @@ decision matrix are in the report.
 
 ## How to run (Google Colab)
 
-1. Open [colab.research.google.com](https://colab.research.google.com), choose **File > Upload notebook** and upload `NaqeebUrRehman_B24F0270CE044_CCP.ipynb`.
+1. Open [colab.research.google.com](https://colab.research.google.com), choose **File > Upload notebook** and upload `intent_chatbot_CCP.ipynb`.
 2. Keep the default CPU runtime. The 10 ms latency limit is defined on a CPU, and the reported numbers come from a CPU run.
 3. Choose **Runtime > Run all**. The dataset is downloaded automatically from the UCI repository.
 4. Wait for the run to finish (about 41 minutes on a 2-core CPU).
@@ -56,6 +54,8 @@ The folder `web/` holds a static page (`index.html`, `chatbot.js`) and the expor
 The page repeats the notebook's steps in JavaScript: trigram tokens, embedding, three convolutions, max pooling,
 softmax, then the same two thresholds and replies. It was checked against the Keras model on 408 messages
 (same top intent every time, probabilities equal to six decimals). Nothing is sent to a server.
+
+Live demo: https://smart-devicechatbot.vercel.app/
 
 * **Run it locally:** `cd web` then `python -m http.server 8000` and open `http://localhost:8000`.
 * **Put it online with Vercel:** import this repository at vercel.com, set **Root Directory** to `web`,
