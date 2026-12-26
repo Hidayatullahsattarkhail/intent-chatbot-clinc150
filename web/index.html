@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart-Device Assistant - offline intent chatbot</title>
+<meta name="description" content="A Text-CNN intent classifier trained on CLINC150 that runs entirely in your browser. No server, no API.">
+<style>
+  :root {
+    --bg: #e7ecf3; --ink: #27364b; --muted: #6b7a90; --accent: #3f6fd8; --accent-ink: #ffffff;
+    --light: #ffffff; --dark: #c3cbd8; --ok: #2f8f5b; --warn: #b7791f; --stop: #c2413b;
+    --raised: 8px 8px 18px var(--dark), -8px -8px 18px var(--light);
+    --raised-sm: 4px 4px 10px var(--dark), -4px -4px 10px var(--light);
+    --inset: inset 4px 4px 9px var(--dark), inset -4px -4px 9px var(--light);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 28px 20px 20px; display: grid; grid-template-columns: 300px 1fr; gap: 26px; min-height: 100%; }
+  .panel { border-radius: 26px; background: var(--bg); box-shadow: var(--raised); }
+  aside.panel { padding: 24px 22px; align-self: start; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; box-shadow: var(--inset); font-size: 12.5px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+  .dot.ready { background: var(--ok); } .dot.error { background: var(--stop); }
+  h1 { font-size: 23px; line-height: 1.25; margin: 16px 0 8px; letter-spacing: -0.2px; }
+  aside p { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 18px; }
+  .stat { border-radius: 16px; padding: 11px 12px; box-shadow: var(--inset); }
+  .stat b { display: block; font-size: 18px; color: var(--ink); }
+  .stat span { font-size: 12px; color: var(--muted); }
+  ol.steps { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  ol.steps li { margin-bottom: 6px; } ol.steps b { color: var(--ink); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .credit { font-size: 12.5px; color: var(--muted); border-top: 1px solid #d5dce7; padding-top: 12px; }
+  main.panel { display: flex; flex-direction: column; min-height: 560px; height: calc(100vh - 48px); max-height: 820px; overflow: hidden; }
+  .chat-head { padding: 18px 24px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .chat-head strong { font-size: 17px; }
+  .chat-head small { color: var(--muted); }
+  #log { flex: 1; overflow-y: auto; padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 82%; padding: 12px 16px; border-radius: 20px; font-size: 15.5px; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 6px; box-shadow: 5px 5px 12px var(--dark), -5px -5px 12px var(--light); }
+  .msg.bot { align-self: flex-start; background: var(--bg); border-bottom-left-radius: 6px; box-shadow: var(--raised-sm); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; box-shadow: var(--inset); color: var(--muted); white-space: nowrap; }
+  .chip.answer { color: var(--ok); } .chip.clarify { color: var(--warn); } .chip.out-of-scope { color: var(--stop); }
+  .examples { padding: 4px 24px 12px; display: flex; flex-wrap: wrap; gap: 9px; }
+  .examples button { border: 0; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); padding: 7px 13px; border-radius: 999px; box-shadow: var(--raised-sm); }
+  .examples button:active { box-shadow: var(--inset); }
+  form { display: flex; gap: 12px; padding: 12px 20px 20px; }
+  input[type=text] { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; color: var(--ink); background: var(--bg); padding: 14px 20px; border-radius: 999px; box-shadow: var(--inset); }
+  input[type=text]::placeholder { color: #94a1b5; }
+  input[type=text]:focus-visible { box-shadow: var(--inset), 0 0 0 2px var(--accent); }
+  button.send { border: 0; cursor: pointer; font: inherit; font-weight: 600; color: var(--accent-ink); background: var(--accent); padding: 0 24px; border-radius: 999px; box-shadow: var(--raised-sm); }
+  button.send:active { box-shadow: inset 3px 3px 8px rgba(0,0,0,.25); }
+  button:disabled, input:disabled { opacity: .55; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 860px) {
+    .page { grid-template-columns: 1fr; padding: 16px 12px; gap: 18px; }
+    main.panel { height: 78vh; min-height: 480px; order: -1; }
+    .msg { max-width: 92%; }
+    .examples { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 12px; }
+    .examples button { flex: 0 0 auto; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="panel">
+    <span class="badge"><span class="dot" id="dot"></span><span id="status">Loading the model...</span></span>
+    <h1>Smart-Device Assistant</h1>
+    <p>An intent chatbot for a smart-home and car assistant. A small Text-CNN decides which of 150 requests you typed, or refuses the request if it is not supported.</p>
+    <div class="stats">
+      <div class="stat"><b>150</b><span>intents, 10 domains</span></div>
+      <div class="stat"><b id="s-size">-</b><span>model size</span></div>
+      <div class="stat"><b id="s-weights">-</b><span>parameters</span></div>
+      <div class="stat"><b id="s-ms">-</b><span>per message here</span></div>
+    </div>
+    <ol class="steps">
+      <li><b>Tokens:</b> each word is cut into 3-letter pieces, so typing errors do less damage.</li>
+      <li><b>Text-CNN:</b> embedding, three convolution widths, max pooling, softmax.</li>
+      <li><b>Decision:</b> low confidence is refused, medium confidence gets a question, high confidence gets a reply.</li>
+    </ol>
+    <div class="legend">
+      <span class="chip answer">answer</span><span class="chip clarify">clarify</span><span class="chip out-of-scope">out-of-scope</span>
+    </div>
+    <p style="font-size:13px">The model runs entirely in this browser tab. Your messages are not sent to any server, and no API or online AI service is used. Replies are fixed demonstration texts.</p>
+    <div class="credit">COMP-240 Machine Learning, Complex Computing Problem<br>Naqeeb ur Rehman, B24F0270CE044, PAF-IAST<br>Trained on the CLINC150 dataset</div>
+  </aside>
+
+  <main class="panel">
+    <div class="chat-head"><strong>Chat</strong><small id="thresholds"></small></div>
+    <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+    <div class="examples" id="examples" aria-label="Example messages"></div>
+    <form id="form" autocomplete="off">
+      <input type="text" id="input" placeholder="Type a request, for example: wake me up at 6 am" aria-label="Your message" maxlength="300" disabled>
+      <button class="send" type="submit" id="send" disabled>Send</button>
+    </form>
+  </main>
+</div>
+
+<script src="chatbot.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), input = $("input"), send = $("send");
+  const EXAMPLES = ["wake me up at 6 am", "how much money is in my account", "what is the tire pressure of my car", "boook a hotl room in islamabad",
+                    "trasnfer 500 dolars to my savngs acount", "write an essay about climate change for me"];
+
+  function add(kind, text, info) {
+    const el = document.createElement("div"); el.className = "msg " + kind; el.textContent = text;
+    if (info && info.action !== "empty") {
+      const meta = document.createElement("div"); meta.className = "meta";
+      const chip = (label, cls) => { const c = document.createElement("span"); c.className = "chip " + (cls || ""); c.textContent = label; meta.appendChild(c); };
+      chip(info.action, info.action); chip("intent: " + info.intent); chip("confidence: " + info.confidence.toFixed(2));
+      el.appendChild(meta);
+    }
+    log.appendChild(el); log.scrollTop = log.scrollHeight;
+  }
+
+  let model;
+  try {
+    const [meta, bin] = await Promise.all([fetch("model.json").then((r) => { if (!r.ok) throw new Error("model.json"); return r.json(); }),
+                                           fetch("model.bin").then((r) => { if (!r.ok) throw new Error("model.bin"); return r.arrayBuffer(); })]);
+    model = new IntentChatbot.IntentModel(meta, bin);
+    const t0 = performance.now(); for (let i = 0; i < 5; i++) model.predict("wake me up at 6 am");
+    const ms = (performance.now() - t0) / 5;
+    $("s-ms").textContent = (ms < 1 ? "< 1" : ms.toFixed(0)) + " ms";
+    $("s-size").textContent = (bin.byteLength / 1e6).toFixed(1) + " MB";
+    $("s-weights").textContent = meta.n_weights.toLocaleString("en-US");
+    $("thresholds").textContent = "refuse below " + meta.tau_oos.toFixed(2) + " | ask below " + meta.tau_clarify.toFixed(2);
+    $("status").textContent = "Model ready, running offline"; $("dot").classList.add("ready");
+    input.disabled = false; send.disabled = false; input.focus();
+    add("bot", "Hello! I can help with banking, credit cards, cooking, home, car, travel, work and everyday tools. What do you need?");
+  } catch (e) {
+    $("status").textContent = "Could not load the model files"; $("dot").classList.add("error");
+    add("bot", "The model files (model.json and model.bin) could not be loaded. Open this page through a web server or the deployed link, not directly from a folder.");
+    return;
+  }
+
+  function ask(text) {
+    text = text.trim(); if (!text) return;
+    add("user", text);
+    const r = model.reply(text); add("bot", r.text, r.info);
+  }
+  EXAMPLES.forEach((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.addEventListener("click", () => ask(q)); $("examples").appendChild(b); });
+  $("form").addEventListener("submit", (ev) => { ev.preventDefault(); ask(input.value); input.value = ""; input.focus(); });
+  if (new URLSearchParams(location.search).has("demo")) EXAMPLES.slice(0, 4).concat(EXAMPLES.slice(5)).forEach(ask);   // ?demo fills the chat with examples
+})();
+</script>
+</body>
+</html>

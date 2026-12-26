@@ -1,0 +1,6 @@
+# files the notebook creates
+ccp_artifacts/
+clinc150_data/
+clinc150.zip
+.ipynb_checkpoints/
+__pycache__/
