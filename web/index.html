@@ -5,95 +5,156 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart-Device Assistant - offline intent chatbot</title>
 <meta name="description" content="A Text-CNN intent classifier trained on CLINC150 that runs entirely in your browser. No server, no API.">
+<meta name="theme-color" content="#0c1626">
 <style>
+  /* Design plan: night-drive dashboard. Deep navy field with soft light sources (teal, blue, amber) behind frosted
+     glass panels. One signature element: the confidence gauge under every reply, with the two decision thresholds. */
   :root {
-    --bg: #e7ecf3; --ink: #27364b; --muted: #6b7a90; --accent: #3f6fd8; --accent-ink: #ffffff;
-    --light: #ffffff; --dark: #c3cbd8; --ok: #2f8f5b; --warn: #b7791f; --stop: #c2413b;
-    --raised: 8px 8px 18px var(--dark), -8px -8px 18px var(--light);
-    --raised-sm: 4px 4px 10px var(--dark), -4px -4px 10px var(--light);
-    --inset: inset 4px 4px 9px var(--dark), inset -4px -4px 9px var(--light);
+    --night: #0c1626; --ink: #eef4fa; --muted: #a9b9cb; --teal: #2ec4b6; --amber: #f4b54a; --coral: #f47a6e; --sky: #6fa8ff;
+    --glass: rgba(255, 255, 255, 0.075); --glass-strong: rgba(255, 255, 255, 0.13); --line: rgba(255, 255, 255, 0.17);
+    --radius: 24px; --blur: blur(22px) saturate(150%);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-  .page { max-width: 1080px; margin: 0 auto; padding: 28px 20px 20px; display: grid; grid-template-columns: 300px 1fr; gap: 26px; min-height: 100%; }
-  .panel { border-radius: 26px; background: var(--bg); box-shadow: var(--raised); }
-  aside.panel { padding: 24px 22px; align-self: start; }
-  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; box-shadow: var(--inset); font-size: 12.5px; color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-  .dot.ready { background: var(--ok); } .dot.error { background: var(--stop); }
-  h1 { font-size: 23px; line-height: 1.25; margin: 16px 0 8px; letter-spacing: -0.2px; }
-  aside p { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 18px; }
-  .stat { border-radius: 16px; padding: 11px 12px; box-shadow: var(--inset); }
-  .stat b { display: block; font-size: 18px; color: var(--ink); }
-  .stat span { font-size: 12px; color: var(--muted); }
-  ol.steps { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 14px; }
-  ol.steps li { margin-bottom: 6px; } ol.steps b { color: var(--ink); font-weight: 600; }
-  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .credit { font-size: 12.5px; color: var(--muted); border-top: 1px solid #d5dce7; padding-top: 12px; }
-  main.panel { display: flex; flex-direction: column; min-height: 560px; height: calc(100vh - 48px); max-height: 820px; overflow: hidden; }
-  .chat-head { padding: 18px 24px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .chat-head strong { font-size: 17px; }
-  .chat-head small { color: var(--muted); }
-  #log { flex: 1; overflow-y: auto; padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
-  .msg { max-width: 82%; padding: 12px 16px; border-radius: 20px; font-size: 15.5px; word-wrap: break-word; }
-  .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 6px; box-shadow: 5px 5px 12px var(--dark), -5px -5px 12px var(--light); }
-  .msg.bot { align-self: flex-start; background: var(--bg); border-bottom-left-radius: 6px; box-shadow: var(--raised-sm); }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; box-shadow: var(--inset); color: var(--muted); white-space: nowrap; }
-  .chip.answer { color: var(--ok); } .chip.clarify { color: var(--warn); } .chip.out-of-scope { color: var(--stop); }
-  .examples { padding: 4px 24px 12px; display: flex; flex-wrap: wrap; gap: 9px; }
-  .examples button { border: 0; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); padding: 7px 13px; border-radius: 999px; box-shadow: var(--raised-sm); }
-  .examples button:active { box-shadow: var(--inset); }
-  form { display: flex; gap: 12px; padding: 12px 20px 20px; }
-  input[type=text] { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; color: var(--ink); background: var(--bg); padding: 14px 20px; border-radius: 999px; box-shadow: var(--inset); }
-  input[type=text]::placeholder { color: #94a1b5; }
-  input[type=text]:focus-visible { box-shadow: var(--inset), 0 0 0 2px var(--accent); }
-  button.send { border: 0; cursor: pointer; font: inherit; font-weight: 600; color: var(--accent-ink); background: var(--accent); padding: 0 24px; border-radius: 999px; box-shadow: var(--raised-sm); }
-  button.send:active { box-shadow: inset 3px 3px 8px rgba(0,0,0,.25); }
-  button:disabled, input:disabled { opacity: .55; cursor: not-allowed; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (max-width: 860px) {
-    .page { grid-template-columns: 1fr; padding: 16px 12px; gap: 18px; }
-    main.panel { height: 78vh; min-height: 480px; order: -1; }
-    .msg { max-width: 92%; }
-    .examples { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 12px; }
-    .examples button { flex: 0 0 auto; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: var(--ink); font-size: 16px; line-height: 1.5; background-color: var(--night);
+    background-image:
+      radial-gradient(60vmax 60vmax at 8% 0%, rgba(46, 196, 182, 0.42), transparent 62%),
+      radial-gradient(52vmax 52vmax at 100% 18%, rgba(111, 168, 255, 0.34), transparent 60%),
+      radial-gradient(58vmax 58vmax at 78% 108%, rgba(244, 181, 74, 0.30), transparent 60%),
+      linear-gradient(160deg, #0c1626 0%, #101f38 55%, #0b1422 100%);
+    background-attachment: fixed;
+  }
+  .glass {
+    background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+    box-shadow: 0 24px 60px rgba(3, 9, 20, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: rgba(22, 36, 58, 0.94); } }
+
+  .page { max-width: 1160px; height: 100%; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 24px; }
+
+  /* ---- information panel ---- */
+  .about { padding: 26px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+  .status { align-self: flex-start; display: inline-flex; align-items: center; gap: 9px; padding: 6px 13px 6px 11px; border-radius: 999px;
+            background: var(--glass-strong); border: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  .dot.ready { background: var(--teal); box-shadow: 0 0 10px var(--teal); } .dot.error { background: var(--coral); box-shadow: 0 0 10px var(--coral); }
+  h1 { margin: 0; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.12; font-weight: 650; letter-spacing: -0.02em; }
+  .lede { margin: 0; color: var(--muted); font-size: 15px; max-width: 34ch; }
+  dl.facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  dl.facts > div { padding: 12px 0 11px; border-bottom: 1px solid var(--line); }
+  dl.facts > div:nth-child(odd) { padding-right: 12px; } dl.facts > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--line); }
+  dl.facts dt { font-size: 12.5px; color: var(--muted); } dl.facts dd { margin: 0; font-size: 19px; font-weight: 620; font-variant-numeric: tabular-nums; }
+  .how h2 { margin: 0 0 8px; font-size: 14px; font-weight: 620; }
+  .how ol { margin: 0; padding-left: 19px; color: var(--muted); font-size: 14px; } .how li { margin-bottom: 6px; } .how li b { color: var(--ink); font-weight: 600; }
+  .legend { display: grid; gap: 7px; font-size: 13.5px; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 9px; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .note { margin: 0; font-size: 13px; color: var(--muted); }
+  .credit { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+
+  /* ---- chat ---- */
+  .chat { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .chat-head .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .avatar { width: 38px; height: 38px; border-radius: 12px; flex: none; display: grid; place-items: center; background: linear-gradient(140deg, var(--teal), var(--sky)); color: #06202b; }
+  .chat-head strong { display: block; font-size: 16px; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-head small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ghost { border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 999px; cursor: pointer; flex: none; }
+  .ghost:hover { color: var(--ink); background: var(--glass-strong); }
+  #log { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 22px 8px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+  .msg { max-width: min(78%, 560px); padding: 12px 16px; border-radius: 18px; font-size: 15.5px; overflow-wrap: anywhere; animation: rise .22s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg.user { align-self: flex-end; border-bottom-right-radius: 6px; color: #04212a; font-weight: 500; background: linear-gradient(140deg, #45d6c8, #7fb4ff); box-shadow: 0 10px 24px rgba(46, 196, 182, 0.28); }
+  .msg.bot { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--glass-strong); border: 1px solid var(--line); }
+  .meta { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12.5px; color: var(--muted); }
+  .tag { padding: 2px 10px; border-radius: 999px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+  .tag.answer { color: var(--teal); } .tag.clarify { color: var(--amber); } .tag.out-of-scope { color: var(--coral); }
+  .meta code { font: inherit; color: var(--ink); }
+  /* confidence gauge: where the reply's confidence falls against the two thresholds */
+  .gauge { display: flex; align-items: center; gap: 8px; }
+  .track { position: relative; width: 132px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--coral) 0 var(--t1), var(--amber) var(--t1) var(--t2), var(--teal) var(--t2) 100%); opacity: .9; }
+  .track i { position: absolute; top: 50%; left: var(--c); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2px solid #0c1626; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
+  .examples { display: flex; gap: 8px; padding: 10px 22px 4px; overflow-x: auto; scrollbar-width: none; }
+  .examples::-webkit-scrollbar { display: none; }
+  .examples button { flex: none; border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .examples button:hover { background: var(--glass-strong); }
+  form { display: flex; gap: 10px; padding: 12px 18px 18px; }
+  input[type=text] { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); padding: 13px 18px; border-radius: 16px; border: 1px solid var(--line); background: rgba(6, 14, 28, 0.42); outline: none; }
+  input[type=text]::placeholder { color: #8fa1b6; }
+  input[type=text]:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(46, 196, 182, 0.25); }
+  .send { border: 0; cursor: pointer; font: inherit; font-weight: 650; color: #04212a; padding: 0 22px; border-radius: 16px; background: linear-gradient(140deg, #45d6c8, #7fb4ff); display: inline-flex; align-items: center; gap: 8px; }
+  .send:hover { filter: brightness(1.07); } .send:active { transform: translateY(1px); }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
+  .about-toggle { display: none; text-decoration: none; }
+  .head-actions { display: flex; gap: 8px; flex: none; }
+
+  /* ---- tablets and phones ---- */
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    .page { display: flex; flex-direction: column; height: auto; padding: 12px; gap: 12px; }
+    .chat { order: -1; height: calc(100vh - 24px); height: calc(100dvh - 24px); min-height: 440px; }
+    .about { overflow: visible; padding: 20px 18px; }
+    .msg { max-width: 90%; }
+    .chat-head { padding: 12px 14px; } #log { padding: 16px 14px 6px; } .examples { padding: 8px 14px 2px; } form { padding: 10px 12px 12px; }
+    .about-toggle { display: inline-flex; }
+  }
+  @media (max-width: 420px) {
+    .send span { display: none; } .send { padding: 0 16px; }
+    .track { width: 96px; }
+    .chat-head small { display: none; }
   }
 </style>
 </head>
 <body>
 <div class="page">
-  <aside class="panel">
-    <span class="badge"><span class="dot" id="dot"></span><span id="status">Loading the model...</span></span>
+  <aside class="about glass" id="about">
+    <span class="status"><span class="dot" id="dot"></span><span id="status">Loading the model</span></span>
     <h1>Smart-Device Assistant</h1>
-    <p>An intent chatbot for a smart-home and car assistant. A small Text-CNN decides which of 150 requests you typed, or refuses the request if it is not supported.</p>
-    <div class="stats">
-      <div class="stat"><b>150</b><span>intents, 10 domains</span></div>
-      <div class="stat"><b id="s-size">-</b><span>model size</span></div>
-      <div class="stat"><b id="s-weights">-</b><span>parameters</span></div>
-      <div class="stat"><b id="s-ms">-</b><span>per message here</span></div>
+    <p class="lede">Type a request the way you would say it to a smart-home hub or a car. A small neural network works out what you want, or declines if it is not something the device can do.</p>
+    <dl class="facts">
+      <div><dt>Requests it knows</dt><dd>150</dd></div>
+      <div><dt>Model size</dt><dd id="s-size">-</dd></div>
+      <div><dt>Parameters</dt><dd id="s-weights">-</dd></div>
+      <div><dt>Time per message here</dt><dd id="s-ms">-</dd></div>
+    </dl>
+    <div class="how">
+      <h2>How a reply is made</h2>
+      <ol>
+        <li><b>Tokens.</b> Each word is cut into 3-letter pieces, so typing errors do less damage.</li>
+        <li><b>Text-CNN.</b> Embedding, three convolution widths, max pooling, softmax over 150 intents.</li>
+        <li><b>Decision.</b> The confidence is compared with two thresholds.</li>
+      </ol>
     </div>
-    <ol class="steps">
-      <li><b>Tokens:</b> each word is cut into 3-letter pieces, so typing errors do less damage.</li>
-      <li><b>Text-CNN:</b> embedding, three convolution widths, max pooling, softmax.</li>
-      <li><b>Decision:</b> low confidence is refused, medium confidence gets a question, high confidence gets a reply.</li>
-    </ol>
-    <div class="legend">
-      <span class="chip answer">answer</span><span class="chip clarify">clarify</span><span class="chip out-of-scope">out-of-scope</span>
+    <div class="legend" aria-label="What the three decisions mean">
+      <span><i class="swatch" style="background:var(--teal)"></i>Answer: confidence is high</span>
+      <span><i class="swatch" style="background:var(--amber)"></i>Clarify: it asks which of two requests you meant</span>
+      <span><i class="swatch" style="background:var(--coral)"></i>Out-of-scope: it declines</span>
     </div>
-    <p style="font-size:13px">The model runs entirely in this browser tab. Your messages are not sent to any server, and no API or online AI service is used. Replies are fixed demonstration texts.</p>
-    <div class="credit">COMP-240 Machine Learning, Complex Computing Problem<br>Naqeeb ur Rehman, B24F0270CE044, PAF-IAST<br>Trained on the CLINC150 dataset</div>
+    <p class="note">The model runs inside this browser tab. Your messages are not sent to a server, and no API or online AI service is used. Replies are fixed demonstration texts.</p>
+    <div class="credit">Naqeeb ur Rehman, B24F0270CE044<br>COMP-240 Machine Learning, PAF-IAST<br>Trained on the CLINC150 dataset</div>
   </aside>
 
-  <main class="panel">
-    <div class="chat-head"><strong>Chat</strong><small id="thresholds"></small></div>
+  <main class="chat glass">
+    <div class="chat-head">
+      <div class="who">
+        <span class="avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></svg></span>
+        <div style="min-width:0"><strong>Assistant</strong><small id="thresholds">Getting ready</small></div>
+      </div>
+      <div class="head-actions">
+        <a class="ghost about-toggle" href="#about">About</a>
+        <button class="ghost" type="button" id="clear">Clear chat</button>
+      </div>
+    </div>
     <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
     <div class="examples" id="examples" aria-label="Example messages"></div>
     <form id="form" autocomplete="off">
-      <input type="text" id="input" placeholder="Type a request, for example: wake me up at 6 am" aria-label="Your message" maxlength="300" disabled>
-      <button class="send" type="submit" id="send" disabled>Send</button>
+      <input type="text" id="input" placeholder="Try: wake me up at 6 am" aria-label="Your message" maxlength="300" enterkeyhint="send" disabled>
+      <button class="send" type="submit" id="send" aria-label="Send message" disabled><span>Send</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
     </form>
   </main>
 </div>
@@ -105,19 +166,28 @@
   const log = $("log"), input = $("input"), send = $("send");
   const EXAMPLES = ["wake me up at 6 am", "how much money is in my account", "what is the tire pressure of my car", "boook a hotl room in islamabad",
                     "trasnfer 500 dolars to my savngs acount", "write an essay about climate change for me"];
+  const GREETING = "Hello! I can help with banking, credit cards, cooking, home, car, travel, work and everyday tools. What do you need?";
+  const LABEL = { "answer": "Answer", "clarify": "Clarify", "out-of-scope": "Out-of-scope" };
+  let model;
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   function add(kind, text, info) {
-    const el = document.createElement("div"); el.className = "msg " + kind; el.textContent = text;
+    const m = el("div", "msg " + kind, text);
     if (info && info.action !== "empty") {
-      const meta = document.createElement("div"); meta.className = "meta";
-      const chip = (label, cls) => { const c = document.createElement("span"); c.className = "chip " + (cls || ""); c.textContent = label; meta.appendChild(c); };
-      chip(info.action, info.action); chip("intent: " + info.intent); chip("confidence: " + info.confidence.toFixed(2));
-      el.appendChild(meta);
+      const meta = el("div", "meta");
+      meta.appendChild(el("span", "tag " + info.action, LABEL[info.action]));
+      const intent = el("span", null, "intent "); intent.appendChild(el("code", null, info.intent.replace(/_/g, " "))); meta.appendChild(intent);
+      const gauge = el("span", "gauge"), track = el("span", "track"); track.appendChild(el("i"));
+      track.style.setProperty("--c", Math.min(96, Math.max(4, 100 * info.confidence)).toFixed(1) + "%");   // keep the marker inside the track
+      track.style.setProperty("--t1", (100 * model.meta.tau_oos).toFixed(1) + "%"); track.style.setProperty("--t2", (100 * model.meta.tau_clarify).toFixed(1) + "%");
+      track.setAttribute("role", "img"); track.setAttribute("aria-label", "Confidence " + info.confidence.toFixed(2));
+      gauge.appendChild(track); gauge.appendChild(el("span", null, "confidence " + info.confidence.toFixed(2))); meta.appendChild(gauge);
+      m.appendChild(meta);
     }
-    log.appendChild(el); log.scrollTop = log.scrollHeight;
+    log.appendChild(m); log.scrollTop = log.scrollHeight;
   }
 
-  let model;
   try {
     const [meta, bin] = await Promise.all([fetch("model.json").then((r) => { if (!r.ok) throw new Error("model.json"); return r.json(); }),
                                            fetch("model.bin").then((r) => { if (!r.ok) throw new Error("model.bin"); return r.arrayBuffer(); })]);
@@ -127,13 +197,14 @@
     $("s-ms").textContent = (ms < 1 ? "< 1" : ms.toFixed(0)) + " ms";
     $("s-size").textContent = (bin.byteLength / 1e6).toFixed(1) + " MB";
     $("s-weights").textContent = meta.n_weights.toLocaleString("en-US");
-    $("thresholds").textContent = "refuse below " + meta.tau_oos.toFixed(2) + " | ask below " + meta.tau_clarify.toFixed(2);
+    $("thresholds").textContent = "Declines below " + meta.tau_oos.toFixed(2) + ", asks below " + meta.tau_clarify.toFixed(2);
     $("status").textContent = "Model ready, running offline"; $("dot").classList.add("ready");
-    input.disabled = false; send.disabled = false; input.focus();
-    add("bot", "Hello! I can help with banking, credit cards, cooking, home, car, travel, work and everyday tools. What do you need?");
+    input.disabled = false; send.disabled = false;
+    if (window.matchMedia("(min-width: 901px)").matches) input.focus();
+    add("bot", GREETING);
   } catch (e) {
-    $("status").textContent = "Could not load the model files"; $("dot").classList.add("error");
-    add("bot", "The model files (model.json and model.bin) could not be loaded. Open this page through a web server or the deployed link, not directly from a folder.");
+    $("status").textContent = "Model files did not load"; $("dot").classList.add("error"); $("thresholds").textContent = "Not available";
+    log.appendChild(el("div", "msg bot", "The model files (model.json and model.bin) did not load. Open this page from its web address or through a web server, not straight from a folder, then reload."));
     return;
   }
 
@@ -142,9 +213,10 @@
     add("user", text);
     const r = model.reply(text); add("bot", r.text, r.info);
   }
-  EXAMPLES.forEach((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.addEventListener("click", () => ask(q)); $("examples").appendChild(b); });
-  $("form").addEventListener("submit", (ev) => { ev.preventDefault(); ask(input.value); input.value = ""; input.focus(); });
-  if (new URLSearchParams(location.search).has("demo")) EXAMPLES.slice(0, 4).concat(EXAMPLES.slice(5)).forEach(ask);   // ?demo fills the chat with examples
+  EXAMPLES.forEach((q) => { const b = el("button", null, q); b.type = "button"; b.addEventListener("click", () => ask(q)); $("examples").appendChild(b); });
+  $("form").addEventListener("submit", (ev) => { ev.preventDefault(); ask(input.value); input.value = ""; });
+  $("clear").addEventListener("click", () => { log.textContent = ""; add("bot", GREETING); });
+  if (new URLSearchParams(location.search).has("demo")) [0, 3, 4, 5].forEach((i) => ask(EXAMPLES[i]));   // ?demo fills the chat with examples
 })();
 </script>
 </body>
