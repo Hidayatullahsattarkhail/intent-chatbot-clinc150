@@ -42,9 +42,9 @@ decision matrix are in the report.
 ## How to run (Google Colab)
 
 1. Open [colab.research.google.com](https://colab.research.google.com), choose **File > Upload notebook** and upload `NaqeebUrRehman_B24F0270CE044_CCP.ipynb`.
-2. Optional, for speed: **Runtime > Change runtime type > T4 GPU**.
+2. Keep the default CPU runtime. The 10 ms latency limit is defined on a CPU, and the reported numbers come from a CPU run.
 3. Choose **Runtime > Run all**. The dataset is downloaded automatically from the UCI repository.
-4. Wait for the run to finish (about 41 minutes on a 2-core CPU; the Text-CNN part is faster on a GPU).
+4. Wait for the run to finish (about 41 minutes on a 2-core CPU).
 5. Scroll to **Section 6 - Live chatbot** and click the public link that Gradio prints.
 
 To check that everything works without waiting, set `QUICK_TEST = True` in the first code cell. This runs a much
